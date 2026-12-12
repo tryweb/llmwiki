@@ -2,7 +2,8 @@
 # 用法: ./scripts/use-knowledge.sh [專案知識路徑]
 # 例:  ./scripts/use-knowledge.sh ./docs/knowledge
 # 說明: DooD 環境下 host bind 看不到本容器的檔案,此腳本改用 docker cp
-# (client 端解析路徑) 把指定專案的知識灌進 api 容器,重啟即生效。
+# (client 端解析路徑) 把指定專案的知識灌進 api 容器;API 逐 request 掃描,
+# 同步完立即生效,免重建免重啟。
 # 正式 host (checkout 與 daemon 同機) 請直接用 KNOWLEDGE_HOST_PATH bind。
 set -eu
 cd "$(dirname "$0")/.."

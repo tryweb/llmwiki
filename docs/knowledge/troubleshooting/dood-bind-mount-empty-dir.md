@@ -24,6 +24,12 @@ daemon。llmwiki 的 `llmwiki-web` 用 bind 掛載 `./apps/web/nginx.conf`
   `/seed-knowledge`，免 rebuild、免 restart（api 逐 request 重新 walk）。
 - `.env` 的 `KNOWLEDGE_HOST_PATH` 只在「checkout 與 daemon 同機」的正式
   host 有效；DooD 開發容器換專案一律用腳本。
+- 新增／修改 `.md` 後網頁看不到，先比對三處再動手：
+  `find docs/knowledge -name '*.md'`（host 現況）→
+  `docker exec <api> ls -R /seed-knowledge`（容器實際吃的）→
+  `/api/tree`（API 吐什麼）。bind 空＋seed 舊＝跑
+  `./scripts/use-knowledge.sh ./docs/knowledge`，再用 `/api/tree` 與
+  `/api/file?path=` 驗；全程免重建免重啟。
 
 ## Why It Works
 bind 的 source 路徑由 **daemon 端**解析，不是 client 端。`docker build`
@@ -44,6 +50,10 @@ bind 的 source 路徑由 **daemon 端**解析，不是 client 端。`docker bui
   `/api/tree` 列出 152 檔、`search?q=overlay` 命中。
 - `./scripts/use-knowledge.sh ../MyWork/docs/knowledge`：42 檔，
   中文 `q=慕尼黑` 與英文 `q=psalm` 皆命中，無重啟（uptime 不動）。
+- repo 新增 `troubleshooting/opencode-go-model-ref-timeout.md` 後網頁仍只列
+  4 檔：`docker exec` 見 `/knowledge` 空、`ls -R /seed-knowledge` 無新檔，
+  確診 seed 舊；跑 `./scripts/use-knowledge.sh ./docs/knowledge` 後
+  `/api/tree` 列 5 檔、`api/file` 取回新檔全文。
 
 ## Related Files
 - `docker-compose.yml`（`build:`、api 無 `ports`、web 唯一對外埠）
