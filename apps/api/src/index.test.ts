@@ -2,7 +2,7 @@ import { describe, expect, test, afterEach } from "bun:test";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { resolvePath, resolveRoot, readCapped, snippet, tokenize, fallbackHeads, walk, askAi } from "./lib.ts";
+import { resolvePath, resolveRoot, readCapped, snippet, tokenize, fallbackHeads, toModelRef, walk, askAi } from "./lib.ts";
 
 describe("snippet", () => {
   test("hits keyword with context", () => {
@@ -124,6 +124,19 @@ describe("tokenize", () => {
   });
   test("單詞不重複", () => {
     expect(tokenize("overlay")).toEqual(["overlay"]);
+  });
+});
+describe("toModelRef", () => {
+  test("拆 provider/model 成 Ref 物件", () => {
+    expect(toModelRef("opencode-go/muse-spark-1.3-contributor")).toEqual({
+      providerID: "opencode-go",
+      modelID: "muse-spark-1.3-contributor",
+      id: "opencode-go/muse-spark-1.3-contributor",
+    });
+  });
+  test("非法字串回 undefined（退回 agent 預設）", () => {
+    expect(toModelRef("")).toBeUndefined();
+    expect(toModelRef("nonslash")).toBeUndefined();
   });
 });
 describe("fallbackHeads", () => {

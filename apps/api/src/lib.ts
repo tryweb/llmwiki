@@ -124,8 +124,16 @@ export interface AskConfig {
   baseUrl: string;
   password: string;
   agent: string;
+  /** "provider/model" 字串；空字串＝用 agent 預設 */
   model: string;
   timeoutMs: number;
+}
+
+/** "opencode-go/muse-spark-1.3" → Model.Ref {providerID,modelID,id} */
+export function toModelRef(model: string): Record<string, string> | undefined {
+  const i = model.indexOf("/");
+  if (i <= 0 || i === model.length - 1) return undefined;
+  return { providerID: model.slice(0, i), modelID: model.slice(i + 1), id: model };
 }
 
 export interface AskResult {
@@ -196,7 +204,8 @@ export async function askAi(cfg: AskConfig, question: string, hits: Hit[], extra
   try {
     const created = (await (await req("POST", "/api/session", {
       agent: cfg.agent,
-      ...(cfg.model ? { model: cfg.model } : {}),
+      // v2 Model.Ref 須是 {providerID,modelID,id} 物件；字串直接送會 400
+      ...(cfg.model && toModelRef(cfg.model) ? { model: toModelRef(cfg.model) } : {}),
     })).json()) as { data: { id: string } };
     sessionId = created.data.id;
     // v2 只吃 top-level {text} shorthand（{prompt:{text}} 會 400；v1 反之）。
