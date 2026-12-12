@@ -50,7 +50,9 @@ KNOWLEDGE_ROOT=./docs/knowledge PORT=8091 bun apps/api/src/index.ts
 - `GET /api/tree` → `{files:[...]}`
 - `GET /api/search?q=` → `{results:[{path,snippet}]}` (上限 20 筆)
 - `GET /api/file?path=` → `{path,content}` (`..`、絕對路徑 403)
-- `POST /api/ask {question,context}` → MVP 回傳檢索片段;後續接 ai-dev session 總結
+- `POST /api/ask {question}` → 真問答：本組檢索→`askAi`（建 session→
+  `{prompt:{text}}`→poll→刪）→`{answer,sources:[{path,snippet}]}`；
+  壞輸入 400、llm 故障 502。測試 13 項全綠＋實機中文問答已驗證。
 
 ## 驗證
 

@@ -4,9 +4,10 @@
 <style>body{font-family:system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem}input{width:70%;padding:.5rem}button{padding:.5rem 1rem}pre{white-space:pre-wrap;background:#f5f5f5;padding:1rem;border-radius:8px}.hit,.file{border-bottom:1px solid #ddd;padding:.5rem 0;cursor:pointer}.file:hover,.hit:hover{background:#f0f0f0}h2{margin-top:1.5rem;font-size:1.1rem}.tip{color:#666;font-size:.9rem}</style>
 </head><body>
 <h1>llmwiki 知識庫查詢</h1>
-<p><input id="q" placeholder="輸入關鍵字… (如 overlay、upgrade)"><button onclick="search()">搜尋</button></p>
-<p class="tip">搜尋為關鍵字比對；問句請拆成關鍵字。也可直接點下方檔案瀏覽。</p>
+<p><input id="q" placeholder="輸入關鍵字… (如 overlay、upgrade)"><button onclick="search()">搜尋</button> <button onclick="ask()">AI 回答</button></p>
+<p class="tip">搜尋為關鍵字比對；問句請按「AI 回答」（如「psalm 重點？」），答案附來源可核對。</p>
 <div id="hits"></div>
+<div id="answer" hidden><h2>AI 回答</h2><div id="atext"></div><div id="asrc"></div></div>
 <pre id="doc" hidden></pre>
 <h2>全部檔案 (<span id="count"></span>)</h2>
 <div id="files"></div>
@@ -21,6 +22,20 @@ async function search(){
     `<div class="hit" onclick="openDoc('${h.path}')"><b>${h.path}</b><br>${h.snippet.slice(0,160)}…</div>`).join("")
     || `無結果：關鍵字「${q}」在知識庫中無命中，換個關鍵字試試，或從下方檔案列表直接瀏覽。`;
   document.getElementById("doc").hidden = true;
+}
+async function ask(){
+  const q = document.getElementById("q").value.trim();
+  if (!q) return;
+  const box = document.getElementById("answer");
+  document.getElementById("atext").textContent = "思考中…";
+  document.getElementById("asrc").innerHTML = "";
+  box.hidden = false;
+  try {
+    const r = await fetch(`${API}/api/ask`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({question: q})}).then(r=>r.json());
+    if (r.error) { document.getElementById("atext").textContent = "失敗：" + r.error; return; }
+    document.getElementById("atext").textContent = r.answer;
+    document.getElementById("asrc").innerHTML = "<b>來源：</b>" + (r.sources.length ? r.sources.map(s=>`<div class="file" onclick="openDoc('${s.path}')">${s.path}</div>`).join("") : "（本次檢索無命中）");
+  } catch(e) { document.getElementById("atext").textContent = "連線失敗：" + e; }
 }
 async function openDoc(p){
   const r = await fetch(`${API}/api/file?path=${encodeURIComponent(p)}`).then(r=>r.json());

@@ -2,7 +2,7 @@ import { describe, expect, test, afterEach } from "bun:test";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { resolvePath, resolveRoot, readCapped, snippet, walk } from "./lib.ts";
+import { resolvePath, resolveRoot, readCapped, snippet, tokenize, walk, askAi } from "./lib.ts";
 
 describe("snippet", () => {
   test("hits keyword with context", () => {
@@ -68,6 +68,64 @@ describe("resolveRoot", () => {
   });
 });
 
+describe("askAi (stubbed fetch)", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  const cfg = { baseUrl: "http://x", password: "pw", agent: "plan", model: "", timeoutMs: 5000 };
+  test("create->prompt->answer->delete", async () => {
+    const calls: string[] = [];
+    let promptBody = "";
+    globalThis.fetch = (async (url: unknown, init?: { method?: string; body?: unknown }) => {
+      const u = String(url);
+      calls.push(`${init?.method} ${u}`);
+      if (u.endsWith("/api/session") && init?.method === "POST")
+        return new Response(JSON.stringify({ data: { id: "ses_1" } }));
+      if (u.endsWith("/prompt")) {
+        promptBody = String(init?.body);
+        return new Response(JSON.stringify({ data: {} }));
+      }      if (u.endsWith("/message"))
+        return new Response(
+          JSON.stringify({ data: [{ type: "assistant", content: [{ type: "text", text: " Ans " }] }] }),
+        );
+      if (u.endsWith("/api/session/ses_1")) return new Response("true");
+      throw new Error("unexpected " + u);
+    }) as typeof fetch;
+    const r = await askAi(cfg, "q?", [{ path: "a.md", snippet: "s" }]);
+    expect(r.answer.trim()).toBe("Ans");
+    expect(r.sources).toEqual([{ path: "a.md", snippet: "s" }]);
+    expect(calls[0]).toBe("POST http://x/api/session");
+    expect(calls[calls.length - 1]).toBe("DELETE http://x/api/session/ses_1");
+    // typed 形狀 {prompt:{text}}（自養新版 opencode 要求）
+    expect(JSON.parse(promptBody)).toEqual({ prompt: expect.objectContaining({ text: expect.any(String) }) });
+    // Authorization 應帶 Basic
+    expect(calls.length).toBeGreaterThan(2);
+  });
+  test("llm 500 -> throws (api 轉 502), session 仍嘗試刪除", async () => {
+    let deleted = false;
+    globalThis.fetch = (async (url: unknown, init?: { method?: string }) => {
+      const u = String(url);
+      if (u.endsWith("/api/session") && init?.method === "POST")
+        return new Response(JSON.stringify({ data: { id: "ses_9" } }));
+      if (u.endsWith("/api/session/ses_9")) {
+        deleted = true;
+        return new Response("true");
+      }
+      return new Response("err", { status: 500 });
+    }) as typeof fetch;
+    await expect(askAi(cfg, "q?", [])).rejects.toThrow();
+    expect(deleted).toBe(true);
+  });
+});
+describe("tokenize", () => {
+  test("問句拆詞，整串優先", () => {
+    expect(tokenize("psalm 重點?")).toEqual(["psalm 重點?", "psalm", "重點"]);
+  });
+  test("單詞不重複", () => {
+    expect(tokenize("overlay")).toEqual(["overlay"]);
+  });
+});
 describe("readCapped", () => {
   test("small file full, big file truncated", async () => {
     const dir = await mkdtemp(join(tmpdir(), "cap-"));

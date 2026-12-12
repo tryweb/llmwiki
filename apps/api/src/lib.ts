@@ -73,3 +73,127 @@ export async function readCapped(path: string): Promise<{ text: string; truncate
     await fh.close();
   }
 }
+
+export interface Hit {
+  path: string;
+  snippet: string;
+  truncated?: boolean;
+}
+
+/** 共用檢索：tree/search/ask 同一入口。
+ * 問句先整串比對（精確優先），再按標點／空白斷詞任一命中補足。
+ * 中文問句如「psalm 重點？」可拆出 psalm／重點各自命中。 */
+export function tokenize(q: string): string[] {
+  const tokens = q
+    .split(/[\s,.，。？?！!、；;：:·—\-_/\\|()（）【】[\]{}《》"「」]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2);
+  const out: string[] = [];
+  if (!tokens.includes(q)) out.push(q);
+  for (const t of tokens) if (!out.includes(t)) out.push(t);
+  return out;
+}
+
+/** 共用檢索：tree/search/ask 同一入口。 */
+export async function searchKb(root: string, q: string): Promise<Hit[]> {
+  const files = await walk(root);
+  const terms = tokenize(q);
+  const seen = new Set<string>();
+  const results: Hit[] = [];
+  for (const term of terms) {
+    for (const f of files.slice(0, MAX_SCAN)) {
+      if (seen.has(f)) continue;
+      let text: string;
+      let truncated = false;
+      try {
+        ({ text, truncated } = await readCapped(f));
+      } catch {
+        continue;
+      }
+      if (text.toLowerCase().includes(term.toLowerCase())) {
+        seen.add(f);
+        results.push({ path: relative(root, f), snippet: snippet(text, term), ...(truncated ? { truncated } : {}) });
+        if (results.length >= MAX_RESULTS) return results;
+      }
+    }
+  }
+  return results;
+}
+
+export interface AskConfig {
+  baseUrl: string;
+  password: string;
+  agent: string;
+  model: string;
+  timeoutMs: number;
+}
+
+export interface AskResult {
+  answer: string;
+  sources: Hit[];
+}
+
+function msgText(m: Record<string, unknown>): string | null {
+  if (m.type !== "assistant") return null;
+  const content = m.content;
+  if (!Array.isArray(content)) return null;
+  const parts: string[] = [];
+  for (const c of content as Array<Record<string, unknown>>) {
+    if (c.type === "text" && typeof c.text === "string") parts.push(c.text);
+  }
+  return parts.length ? parts.join("\n") : null;
+}
+
+/**
+ * 每問 ephemeral session：建→問→poll→刪，不重用。
+ * 失敗丟錯（呼叫方轉 502）；刪 session best effort。
+ */
+export async function askAi(cfg: AskConfig, question: string, hits: Hit[]): Promise<AskResult> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (cfg.password) headers.Authorization = "Basic " + Buffer.from(`opencode:${cfg.password}`).toString("base64");
+  const req = async (method: string, path: string, body?: unknown): Promise<Response> => {
+    const r = await fetch(cfg.baseUrl + path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(cfg.timeoutMs),
+    });
+    if (!r.ok) throw new Error(`llm ${method} ${path}: ${r.status}`);
+    return r;
+  };
+  const context = hits
+    .map((h) => `--- ${h.path}\n${h.snippet.slice(0, 2000)}`)
+    .join("\n\n")
+    .slice(0, 12000);
+  const prompt = `你是知識庫問答助手，只能依據以下本站知識片段回答；不知道就說不知道，不要編造。\n\n問題：${question}\n\n知識片段：\n${context || "（本次檢索無命中）"}`;
+  let sessionId = "";
+  try {
+    const created = (await (await req("POST", "/api/session", {
+      agent: cfg.agent,
+      ...(cfg.model ? { model: cfg.model } : {}),
+    })).json()) as { data: { id: string } };
+    sessionId = created.data.id;
+    // 自養 opencode 要求 typed 形狀 {prompt:{text}}（top-level {text} 會 400）。
+    await req("POST", `/api/session/${sessionId}/prompt`, { prompt: { text: prompt } });
+    const deadline = Date.now() + cfg.timeoutMs;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const list = (await (await req("GET", `/api/session/${sessionId}/message`)).json()) as {
+        data: Array<Record<string, unknown>>;
+      };
+      for (let i = list.data.length - 1; i >= 0; i--) {
+        const t = msgText(list.data[i]);
+        if (t) return { answer: t, sources: hits };
+      }
+    }
+    throw new Error("llm timeout");
+  } finally {
+    if (sessionId) {
+      try {
+        await req("DELETE", `/api/session/${sessionId}`);
+      } catch {
+        /* best effort */
+      }
+    }
+  }
+}

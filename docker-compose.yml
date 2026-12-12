@@ -10,12 +10,29 @@ services:
     environment:
       PORT: "8081"
       KNOWLEDGE_ROOT: ${KNOWLEDGE_ROOT:-/knowledge}
-      AI_ENGKIT_OPENCODE_URL: http://ai-dev:4095
+      LLM_URL: http://llmwiki-llm:4095
+      OPENCODE_SERVER_PASSWORD: ${OPENCODE_SERVER_PASSWORD:-}
+      ASK_AGENT: ${ASK_AGENT:-plan}
+      ASK_MODEL: ${ASK_MODEL:-}
+      ASK_TIMEOUT_MS: ${ASK_TIMEOUT_MS:-90000}
     volumes:
       - ${KNOWLEDGE_HOST_PATH:-./docs/knowledge}:/knowledge:ro
     networks:
       - llmwiki_interop
     # api 不對外發佈:只經 llmwiki_interop 被 web 反代,無 host port 衝突
+  llmwiki-llm:
+    build:
+      context: ./apps/llm
+      dockerfile: Dockerfile
+    image: llmwiki-llm:local
+    environment:
+      OPENCODE_SERVER_PASSWORD: ${OPENCODE_SERVER_PASSWORD:-}
+    env_file:
+      - path: .env
+        required: false
+    networks:
+      - llmwiki_interop
+    # 無 ports:只走內網,只有 llmwiki-api 能連 http://llmwiki-llm:4095
   llmwiki-web:
     build:
       context: ./apps/web

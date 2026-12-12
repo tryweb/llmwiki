@@ -1,12 +1,11 @@
 import { relative } from "node:path";
 import {
-  MAX_RESULTS,
-  MAX_SCAN,
   MAX_QUESTION_CHARS,
+  askAi,
   resolvePath,
   resolveRoot,
   readCapped,
-  snippet,
+  searchKb,
   walk,
 } from "./lib.ts";
 
@@ -14,7 +13,11 @@ const PORT = Number(process.env.PORT ?? "8081");
 const CONFIGURED_ROOT = process.env.KNOWLEDGE_ROOT ?? "/knowledge";
 const SEED = "/seed-knowledge";
 const ROOT = await resolveRoot(CONFIGURED_ROOT, SEED);
-const OPENCODE_URL = process.env.AI_ENGKIT_OPENCODE_URL ?? "http://ai-dev:4095";
+const LLM_URL = process.env.LLM_URL ?? "http://llmwiki-llm:4095";
+const LLM_PASSWORD = process.env.OPENCODE_SERVER_PASSWORD ?? "";
+const ASK_AGENT = process.env.ASK_AGENT ?? "plan";
+const ASK_MODEL = process.env.ASK_MODEL ?? "";
+const ASK_TIMEOUT_MS = Number(process.env.ASK_TIMEOUT_MS ?? "90000");
 
 function cors(h: Headers): Headers {
   h.set("Access-Control-Allow-Origin", "*");
@@ -42,27 +45,11 @@ Bun.serve({
     if (url.pathname === "/api/search") {
       const q = (url.searchParams.get("q") ?? "").trim();
       if (!q) return json({ results: [] });
-      let files: string[];
       try {
-        files = await walk(ROOT);
+        return json({ results: await searchKb(ROOT, q), q });
       } catch {
         return json({ error: `KNOWLEDGE_ROOT 無法讀取: ${ROOT}` }, 500);
       }
-      const results: { path: string; snippet: string; truncated?: boolean }[] = [];
-      for (const f of files.slice(0, MAX_SCAN)) {
-        let text: string;
-        let truncated = false;
-        try {
-          ({ text, truncated } = await readCapped(f));
-        } catch {
-          continue;
-        }
-        if (text.toLowerCase().includes(q.toLowerCase())) {
-          results.push({ path: relative(ROOT, f), snippet: snippet(text, q), ...(truncated ? { truncated } : {}) });
-          if (results.length >= MAX_RESULTS) break;
-        }
-      }
-      return json({ results, q });
     }
     if (url.pathname === "/api/file") {
       const p = url.searchParams.get("path") ?? "";
@@ -77,29 +64,43 @@ Bun.serve({
     }
     if (url.pathname === "/api/ask" && req.method === "POST") {
       // Domain capability: knowledge.ask -> server-side maps to approved
-      // model/agent via managed OpenCode API. Worker (this service) is the
-      // only caller of ai-dev; browser never talks to ai-dev directly.
+      // agent/model via self-hosted OpenCode (llmwiki-llm, 內網 only).
+      // Browser never talks to llm; agent/model are server-side constants.
       let body: unknown;
       try {
         body = await req.json();
       } catch {
         return json({ error: "invalid json" }, 400);
       }
-      const { question, context } = body as { question?: unknown; context?: unknown };
+      const { question } = body as { question?: unknown };
       if (typeof question !== "string" || !question.trim()) {
         return json({ error: "question required" }, 400);
       }
       if (question.length > MAX_QUESTION_CHARS) {
         return json({ error: `question over ${MAX_QUESTION_CHARS} chars` }, 400);
       }
-      // Minimal passthrough: echo context + hint; full LLM call wired
-      // once ai-dev is reachable and auth (opencode user) is configured.
-      // Auth/capability gating lands in the ai-dev wiring change, not here.
-      return json({
-        answer: `Q: ${question}\n\n命中內容摘要:\n${String(context ?? "").slice(0, 2000)}`,
-        via: OPENCODE_URL,
-        note: "MVP: 回傳檢索片段; 後續接 ai-dev session 做總結",
-      });
+      let hits;
+      try {
+        hits = await searchKb(ROOT, question);
+      } catch {
+        return json({ error: `KNOWLEDGE_ROOT 無法讀取: ${ROOT}` }, 500);
+      }
+      try {
+        const { answer, sources } = await askAi(
+          {
+            baseUrl: LLM_URL,
+            password: LLM_PASSWORD,
+            agent: ASK_AGENT,
+            model: ASK_MODEL,
+            timeoutMs: ASK_TIMEOUT_MS,
+          },
+          question,
+          hits,
+        );
+        return json({ answer, sources: sources.map((s) => ({ path: s.path, snippet: s.snippet })) });
+      } catch (e) {
+        return json({ error: `ask failed: ${e instanceof Error ? e.message : "unknown"}` }, 502);
+      }
     }
     return json({ error: "not found" }, 404);
   },
