@@ -146,7 +146,7 @@ function msgText(m: Record<string, unknown>): string | null {
 
 /** 無命中退路：每檔開頭 head 組成 context（預算內），讓主題類問題有依據。
  * 回傳的 Hit 照常進 sources，可點開核對。 */
-export async function fallbackHeads(root: string, maxChars = 12000, perFile = 500): Promise<Hit[]> {
+export async function fallbackHeads(root: string, maxChars = 24000, perFile = 800): Promise<Hit[]> {
   const files = await walk(root);
   const hits: Hit[] = [];
   let used = 0;
@@ -188,7 +188,10 @@ export async function askAi(cfg: AskConfig, question: string, hits: Hit[], extra
         .join("\n\n")
         .slice(0, 12000)
     : extraContext.slice(0, 12000);
-  const prompt = `你是知識庫問答助手，只能依據以下本站知識${hits.length ? "片段" : "檔案清單"}回答，不知道就說不知道，不要編造。\n\n問題：${question}\n\n知識${hits.length ? "片段" : "檔案清單"}：\n${context || "（本次檢索無命中）"}`;
+  const prompt = `你是知識庫問答助手，只能依據以下本站知識${hits.length ? "片段" : "檔案開頭"}回答，不知道就說不知道，不要編造。
+回答要求：使用繁體中文，結構完整——先給結論，再逐類列點（每類含代表檔案路徑），
+內容要具體充實，不要只寫兩三句就收尾；若提供的是檔案開頭而非全文，如實說明依據範圍。
+\n\n問題：${question}\n\n知識${hits.length ? "片段" : "檔案開頭"}：\n${context || "（本次檢索無命中）"}`;
   let sessionId = "";
   try {
     const created = (await (await req("POST", "/api/session", {

@@ -23,6 +23,11 @@ async function search(){
     || `無結果：關鍵字「${q}」在知識庫中無命中，換個關鍵字試試，或從下方檔案列表直接瀏覽。`;
   document.getElementById("doc").hidden = true;
 }
+function md(t){
+  return t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`(.+?)`/g,"<code>$1</code>")
+    .split(/\n{2,}/).map(p=>`<p>${p.replace(/\n/g,"<br>")}</p>`).join("");
+}
 async function ask(){
   const q = document.getElementById("q").value.trim();
   if (!q) return;
@@ -33,7 +38,7 @@ async function ask(){
   try {
     const r = await fetch(`${API}/api/ask`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({question: q})}).then(r=>r.json());
     if (r.error) { document.getElementById("atext").textContent = "失敗：" + r.error; return; }
-    document.getElementById("atext").textContent = r.answer;
+    document.getElementById("atext").innerHTML = md(r.answer);
     document.getElementById("asrc").innerHTML = "<b>來源：</b>" + (r.sources.length ? r.sources.map(s=>`<div class="file" onclick="openDoc('${s.path}')">${s.path}</div>`).join("") : "（本次檢索無命中）");
   } catch(e) { document.getElementById("atext").textContent = "連線失敗：" + e; }
 }
