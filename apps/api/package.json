@@ -1,0 +1,1 @@
+{"name": "llmwiki-api","module": "src/index.ts","type": "module","scripts": {"start": "bun src/index.ts","test": "bun test"}}

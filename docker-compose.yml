@@ -1,0 +1,32 @@
+name: llmwiki
+services:
+  llmwiki-api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: llmwiki-api:local
+    working_dir: /app/api
+    command: ["bun", "src/index.ts"]
+    environment:
+      PORT: "8081"
+      KNOWLEDGE_ROOT: ${KNOWLEDGE_ROOT:-/knowledge}
+      AI_ENGKIT_OPENCODE_URL: http://ai-dev:4095
+    volumes:
+      - ${KNOWLEDGE_HOST_PATH:-../ai-engkit/docs/knowledge}:/knowledge:ro
+    networks:
+      - llmwiki_interop
+    # api 不對外發佈:只經 llmwiki_interop 被 web 反代,無 host port 衝突
+  llmwiki-web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    image: llmwiki-web:local
+    networks:
+      - llmwiki_interop
+    ports:
+      - "${LLMWIKI_WEB_PORT:-8090}:80"
+    depends_on:
+      - llmwiki-api
+networks:
+  llmwiki_interop:
+    external: true

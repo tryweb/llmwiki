@@ -1,0 +1,12 @@
+services:
+  ai-dev:
+    environment:
+      OPENCHAMBER_OPENCODE_HOSTNAME: 0.0.0.0
+      OPENCHAMBER_OPENCODE_PORT: "4095"
+    networks:
+      - llmwiki_interop
+    labels:
+      com.example.owner: llmwiki
+networks:
+  llmwiki_interop:
+    external: true

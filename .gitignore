@@ -1,0 +1,10 @@
+
+# AI-EngKit system directories
+.playwright-mcp/
+.codegraph/
+.lean-ctx/
+.sisyphus/
+.tmp/
+.env
+node_modules/
+backups/
