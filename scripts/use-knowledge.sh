@@ -13,7 +13,7 @@ COUNT=$(find "$SRC" -name '*.md' | wc -l)
 echo "來源: $SRC (${COUNT} 個 .md)"
 CID=$(docker compose ps -q llmwiki-api) || true
 [ -n "$CID" ] || { echo "FAIL: api 容器未啟動,先 docker compose up -d"; exit 1; }
-docker exec "$CID" sh -c 'rm -rf /seed-knowledge/* /knowledge/* 2>/dev/null; mkdir -p /seed-knowledge'
+docker exec "$CID" sh -c 'rm -rf /seed-knowledge/*; mkdir -p /seed-knowledge'
 docker cp "$SRC/." "$CID:/seed-knowledge/"
 # api 逐 request 重新掃描檔案,無需重啟、無需 rebuild,cp 完即生效
 GATEWAY=$(docker network inspect llmwiki_interop --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}')
