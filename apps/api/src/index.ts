@@ -2,6 +2,7 @@ import { relative } from "node:path";
 import {
   MAX_QUESTION_CHARS,
   askAi,
+  fallbackHeads,
   resolvePath,
   resolveRoot,
   readCapped,
@@ -85,12 +86,11 @@ Bun.serve({
       } catch {
         return json({ error: `KNOWLEDGE_ROOT 無法讀取: ${ROOT}` }, 500);
       }
-      // 無命中時退回檔案清單：讓 LLM 至少能回答「有哪些主題／檔案」類問題。
+      // 無命中時退回各檔開頭：讓 LLM 對主題類問題有內容依據，來源可點。
       let extraContext = "";
       if (hits.length === 0) {
         try {
-          const all = (await walk(ROOT)).map((f) => relative(ROOT, f)).slice(0, 200);
-          extraContext = `知識庫共 ${all.length} 個檔案（僅列路徑）：\n${all.join("\n")}`;
+          hits = await fallbackHeads(ROOT);
         } catch {
           /* 维持無 context */
         }

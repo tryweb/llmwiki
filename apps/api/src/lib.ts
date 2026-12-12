@@ -144,6 +144,27 @@ function msgText(m: Record<string, unknown>): string | null {
   return parts.length ? parts.join("\n") : null;
 }
 
+/** 無命中退路：每檔開頭 head 組成 context（預算內），讓主題類問題有依據。
+ * 回傳的 Hit 照常進 sources，可點開核對。 */
+export async function fallbackHeads(root: string, maxChars = 12000, perFile = 500): Promise<Hit[]> {
+  const files = await walk(root);
+  const hits: Hit[] = [];
+  let used = 0;
+  for (const f of files.slice(0, MAX_SCAN)) {
+    let text: string;
+    try {
+      ({ text } = await readCapped(f));
+    } catch {
+      continue;
+    }
+    const head = text.slice(0, perFile);
+    if (used + head.length > maxChars) break;
+    used += head.length;
+    hits.push({ path: relative(root, f), snippet: head });
+  }
+  return hits;
+}
+
 /**
  * 每問 ephemeral session：建→問→poll→刪，不重用。
  * 失敗丟錯（呼叫方轉 502）；刪 session best effort。

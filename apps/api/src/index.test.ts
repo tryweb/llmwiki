@@ -2,7 +2,7 @@ import { describe, expect, test, afterEach } from "bun:test";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { resolvePath, resolveRoot, readCapped, snippet, tokenize, walk, askAi } from "./lib.ts";
+import { resolvePath, resolveRoot, readCapped, snippet, tokenize, fallbackHeads, walk, askAi } from "./lib.ts";
 
 describe("snippet", () => {
   test("hits keyword with context", () => {
@@ -124,6 +124,18 @@ describe("tokenize", () => {
   });
   test("單詞不重複", () => {
     expect(tokenize("overlay")).toEqual(["overlay"]);
+  });
+});
+describe("fallbackHeads", () => {
+  test("回傳開頭片段且總量有上限", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "fb-"));
+    await writeFile(join(dir, "a.md"), "# A\n" + "x".repeat(1000));
+    await writeFile(join(dir, "b.md"), "# B\nshort");
+    const hits = await fallbackHeads(dir, 600, 500);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0].snippet.startsWith("#")).toBe(true);
+    expect(hits.map((h) => h.path).sort()).toEqual(["a.md", "b.md"]);
+    await rm(dir, { recursive: true, force: true });
   });
 });
 describe("readCapped", () => {
