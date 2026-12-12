@@ -31,14 +31,18 @@ docker compose up -d --build
 >
 > 在本開發容器切換專案(指定路徑即看該專案):
 > ```bash
-> ./scripts/use-knowledge.sh ../ai-engkit/docs/knowledge
+> ./scripts/use-knowledge.sh ./docs/knowledge
 > ```
 
 本地不經 docker 跑 api:
 
 ```bash
-KNOWLEDGE_ROOT=../ai-engkit/docs/knowledge PORT=8081 bun apps/api/src/index.ts
+KNOWLEDGE_ROOT=./docs/knowledge PORT=8091 bun apps/api/src/index.ts
 ```
+
+在這環境新增 knowledge 條目後，執行 `./scripts/use-knowledge.sh`
+（預設即 `./docs/knowledge`）把新內容灌入 API 容器，存檔即查得到，
+免重建。
 
 ## API
 
