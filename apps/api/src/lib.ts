@@ -129,11 +129,11 @@ export interface AskConfig {
   timeoutMs: number;
 }
 
-/** "opencode-go/muse-spark-1.3" → Model.Ref {providerID,modelID,id} */
+/** OpenCode V2 Model.Ref stores the provider separately from the model ID. */
 export function toModelRef(model: string): Record<string, string> | undefined {
   const i = model.indexOf("/");
   if (i <= 0 || i === model.length - 1) return undefined;
-  return { providerID: model.slice(0, i), modelID: model.slice(i + 1), id: model };
+  return { providerID: model.slice(0, i), id: model.slice(i + 1) };
 }
 
 export interface AskResult {
@@ -202,10 +202,10 @@ export async function askAi(cfg: AskConfig, question: string, hits: Hit[], extra
 \n\n問題：${question}\n\n知識${hits.length ? "片段" : "檔案開頭"}：\n${context || "（本次檢索無命中）"}`;
   let sessionId = "";
   try {
+    const model = toModelRef(cfg.model);
     const created = (await (await req("POST", "/api/session", {
       agent: cfg.agent,
-      // v2 Model.Ref 須是 {providerID,modelID,id} 物件；字串直接送會 400
-      ...(cfg.model && toModelRef(cfg.model) ? { model: toModelRef(cfg.model) } : {}),
+      ...(model ? { model } : {}),
     })).json()) as { data: { id: string } };
     sessionId = created.data.id;
     // v2 只吃 top-level {text} shorthand（{prompt:{text}} 會 400；v1 反之）。

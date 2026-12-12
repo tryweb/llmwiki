@@ -76,12 +76,15 @@ describe("askAi (stubbed fetch)", () => {
   const cfg = { baseUrl: "http://x", password: "pw", agent: "plan", model: "", timeoutMs: 5000 };
   test("create->prompt->answer->delete", async () => {
     const calls: string[] = [];
+    let sessionBody = "";
     let promptBody = "";
     globalThis.fetch = (async (url: unknown, init?: { method?: string; body?: unknown }) => {
       const u = String(url);
       calls.push(`${init?.method} ${u}`);
-      if (u.endsWith("/api/session") && init?.method === "POST")
+      if (u.endsWith("/api/session") && init?.method === "POST") {
+        sessionBody = String(init?.body);
         return new Response(JSON.stringify({ data: { id: "ses_1" } }));
+      }
       if (u.endsWith("/prompt")) {
         promptBody = String(init?.body);
         return new Response(JSON.stringify({ data: {} }));
@@ -92,10 +95,14 @@ describe("askAi (stubbed fetch)", () => {
       if (u.endsWith("/api/session/ses_1")) return new Response("true");
       throw new Error("unexpected " + u);
     }) as typeof fetch;
-    const r = await askAi(cfg, "q?", [{ path: "a.md", snippet: "s" }]);
+    const r = await askAi({ ...cfg, model: "opencode-go/gpt-6-luna" }, "q?", [{ path: "a.md", snippet: "s" }]);
     expect(r.answer.trim()).toBe("Ans");
     expect(r.sources).toEqual([{ path: "a.md", snippet: "s" }]);
     expect(calls[0]).toBe("POST http://x/api/session");
+    expect(JSON.parse(sessionBody)).toEqual({
+      agent: "plan",
+      model: { providerID: "opencode-go", id: "gpt-6-luna" },
+    });
     expect(calls[calls.length - 1]).toBe("DELETE http://x/api/session/ses_1");
     // v2 形狀 {text}（自養 llm 與 ai-dev 皆 v2.5.1）
     expect(JSON.parse(promptBody)).toEqual({ text: expect.any(String) });
@@ -130,8 +137,7 @@ describe("toModelRef", () => {
   test("拆 provider/model 成 Ref 物件", () => {
     expect(toModelRef("opencode-go/muse-spark-1.3-contributor")).toEqual({
       providerID: "opencode-go",
-      modelID: "muse-spark-1.3-contributor",
-      id: "opencode-go/muse-spark-1.3-contributor",
+      id: "muse-spark-1.3-contributor",
     });
   });
   test("非法字串回 undefined（退回 agent 預設）", () => {
