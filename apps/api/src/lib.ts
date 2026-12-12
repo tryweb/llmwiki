@@ -148,7 +148,7 @@ function msgText(m: Record<string, unknown>): string | null {
  * 每問 ephemeral session：建→問→poll→刪，不重用。
  * 失敗丟錯（呼叫方轉 502）；刪 session best effort。
  */
-export async function askAi(cfg: AskConfig, question: string, hits: Hit[]): Promise<AskResult> {
+export async function askAi(cfg: AskConfig, question: string, hits: Hit[], extraContext = ""): Promise<AskResult> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (cfg.password) headers.Authorization = "Basic " + Buffer.from(`opencode:${cfg.password}`).toString("base64");
   const req = async (method: string, path: string, body?: unknown): Promise<Response> => {
@@ -161,11 +161,13 @@ export async function askAi(cfg: AskConfig, question: string, hits: Hit[]): Prom
     if (!r.ok) throw new Error(`llm ${method} ${path}: ${r.status}`);
     return r;
   };
-  const context = hits
-    .map((h) => `--- ${h.path}\n${h.snippet.slice(0, 2000)}`)
-    .join("\n\n")
-    .slice(0, 12000);
-  const prompt = `你是知識庫問答助手，只能依據以下本站知識片段回答；不知道就說不知道，不要編造。\n\n問題：${question}\n\n知識片段：\n${context || "（本次檢索無命中）"}`;
+  const context = hits.length
+    ? hits
+        .map((h) => `--- ${h.path}\n${h.snippet.slice(0, 2000)}`)
+        .join("\n\n")
+        .slice(0, 12000)
+    : extraContext.slice(0, 12000);
+  const prompt = `你是知識庫問答助手，只能依據以下本站知識${hits.length ? "片段" : "檔案清單"}回答，不知道就說不知道，不要編造。\n\n問題：${question}\n\n知識${hits.length ? "片段" : "檔案清單"}：\n${context || "（本次檢索無命中）"}`;
   let sessionId = "";
   try {
     const created = (await (await req("POST", "/api/session", {

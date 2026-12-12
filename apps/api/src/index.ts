@@ -85,6 +85,16 @@ Bun.serve({
       } catch {
         return json({ error: `KNOWLEDGE_ROOT 無法讀取: ${ROOT}` }, 500);
       }
+      // 無命中時退回檔案清單：讓 LLM 至少能回答「有哪些主題／檔案」類問題。
+      let extraContext = "";
+      if (hits.length === 0) {
+        try {
+          const all = (await walk(ROOT)).map((f) => relative(ROOT, f)).slice(0, 200);
+          extraContext = `知識庫共 ${all.length} 個檔案（僅列路徑）：\n${all.join("\n")}`;
+        } catch {
+          /* 维持無 context */
+        }
+      }
       try {
         const { answer, sources } = await askAi(
           {
@@ -96,6 +106,7 @@ Bun.serve({
           },
           question,
           hits,
+          extraContext,
         );
         return json({ answer, sources: sources.map((s) => ({ path: s.path, snippet: s.snippet })) });
       } catch (e) {
