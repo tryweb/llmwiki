@@ -28,19 +28,29 @@ function md(t){
     .replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`(.+?)`/g,"<code>$1</code>")
     .split(/\n{2,}/).map(p=>`<p>${p.replace(/\n/g,"<br>")}</p>`).join("");
 }
+let asking = false;
 async function ask(){
+  if (asking) return;
   const q = document.getElementById("q").value.trim();
   if (!q) return;
+  asking = true;
   const box = document.getElementById("answer");
-  document.getElementById("atext").textContent = "思考中…";
+  document.getElementById("atext").textContent = "思考中…（約需 1 分鐘）";
   document.getElementById("asrc").innerHTML = "";
   box.hidden = false;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 150000);
   try {
-    const r = await fetch(`${API}/api/ask`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({question: q})}).then(r=>r.json());
-    if (r.error) { document.getElementById("atext").textContent = "失敗：" + r.error; return; }
+    const resp = await fetch(`${API}/api/ask`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({question: q}), signal: ctl.signal});
+    const raw = await resp.text();
+    let r;
+    try { r = JSON.parse(raw); }
+    catch { document.getElementById("atext").textContent = `服務暫時回應異常（HTTP ${resp.status}），請稍後再試一次。`; return; }
+    if (!resp.ok || r.error) { document.getElementById("atext").textContent = "失敗：" + (r.error || ("HTTP " + resp.status)); return; }
     document.getElementById("atext").innerHTML = md(r.answer);
     document.getElementById("asrc").innerHTML = "<b>來源：</b>" + (r.sources.length ? r.sources.map(s=>`<div class="file" onclick="openDoc('${s.path}')">${s.path}</div>`).join("") : "（本次檢索無命中）");
-  } catch(e) { document.getElementById("atext").textContent = "連線失敗：" + e; }
+  } catch(e) { document.getElementById("atext").textContent = "連線失敗或逾時，請重試：" + (e.name === "AbortError" ? "超過 150 秒" : e); }
+  finally { clearTimeout(timer); asking = false; }
 }
 async function openDoc(p){
   const r = await fetch(`${API}/api/file?path=${encodeURIComponent(p)}`).then(r=>r.json());
