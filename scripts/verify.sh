@@ -12,7 +12,7 @@ for bad in "image:" "ports" "privileged" "cap_add" "volumes:" "docker.sock" "ai-
 done
 echo "overlay OK"
 echo "== api health =="
-ROOT="${KNOWLEDGE_ROOT:-/home/devuser/workspace/ai-engkit/docs/knowledge}"
+ROOT="${KNOWLEDGE_ROOT:-./docs/knowledge}"
 PORT="${PORT:-18081}"
 KNOWLEDGE_ROOT="$ROOT" PORT="$PORT" timeout 10 bun apps/api/src/index.ts &
 SRV=$!

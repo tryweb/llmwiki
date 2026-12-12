@@ -6,7 +6,7 @@
 # 正式 host (checkout 與 daemon 同機) 請直接用 KNOWLEDGE_HOST_PATH bind。
 set -eu
 cd "$(dirname "$0")/.."
-SRC="${1:-../ai-engkit/docs/knowledge}"
+SRC="${1:-./docs/knowledge}"
 [ -d "$SRC" ] || { echo "FAIL: 找不到目錄 $SRC"; exit 1; }
 COUNT=$(find "$SRC" -name '*.md' | wc -l)
 [ "$COUNT" -gt 0 ] || { echo "FAIL: $SRC 下沒有 .md 檔"; exit 1; }

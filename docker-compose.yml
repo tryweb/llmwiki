@@ -12,7 +12,7 @@ services:
       KNOWLEDGE_ROOT: ${KNOWLEDGE_ROOT:-/knowledge}
       AI_ENGKIT_OPENCODE_URL: http://ai-dev:4095
     volumes:
-      - ${KNOWLEDGE_HOST_PATH:-../ai-engkit/docs/knowledge}:/knowledge:ro
+      - ${KNOWLEDGE_HOST_PATH:-./docs/knowledge}:/knowledge:ro
     networks:
       - llmwiki_interop
     # api 不對外發佈:只經 llmwiki_interop 被 web 反代,無 host port 衝突

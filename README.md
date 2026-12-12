@@ -18,7 +18,8 @@ Browser → `llmwiki-web` (:8090, 同源 `/api/*` 反代) → `llmwiki-api`
 docker network create llmwiki_interop   # 只需一次
 cp extensions/llmwiki.yml /opt/ai-engkit/extensions/llmwiki.yml
 # AI-EngKit .env.v2 加: AI_ENGKIT_COMPOSE_OVERLAY=llmwiki.yml
-cp .env.example .env   # 修改 KNOWLEDGE_HOST_PATH 指向目標專案
+cp .env.example .env   # 預設即讀本 repo 自身 docs/knowledge,不必改;
+  # 要查別的專案才改 KNOWLEDGE_HOST_PATH(正式 host)或用腳本(本開發容器)
 docker compose up -d --build
 # 開 http://localhost:8090 (host 上;預設 web:8090,見 .env.example;api 無對外埠)
 ```
