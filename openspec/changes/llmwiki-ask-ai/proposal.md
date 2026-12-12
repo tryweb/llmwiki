@@ -42,8 +42,9 @@ AI 問答、答案附來源；同台多組共用 `ai-dev` 不得互讀；公開�
 ## 實作現況（自養方案，已落地）
 - `llmwiki-llm`：`apps/llm/Dockerfile`（bun＋opencode serve 0.0.0.0:4095，
   內網 only）；provider key 經 `.env` env_file 透傳；預設 agent `plan`。
-- API 實測差異：自養新版 opencode prompt 只吃 `{prompt:{text}}`
- （ai-dev 舊版吃 `{text}` shorthand）——`askAi` 已用 typed 形狀，測試鎖定。
+- API 實測差異：v2（含 ai-dev 與自養，皆 2.5.1）prompt 只吃 top-level
+  `{text}` shorthand（`{prompt:{text}}` 反而 400；v1 反之）——`askAi`
+  已用 `{text}`，測試鎖定。教訓：換代必重探，不可沿用舊形狀。
 - 檢索：整串優先＋斷詞補足（`tokenize`），中文問句可用。
 - Session：每問 ephemeral（建→問→poll→刪）；失敗 502；删 best effort。
 

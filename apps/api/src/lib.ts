@@ -173,8 +173,8 @@ export async function askAi(cfg: AskConfig, question: string, hits: Hit[]): Prom
       ...(cfg.model ? { model: cfg.model } : {}),
     })).json()) as { data: { id: string } };
     sessionId = created.data.id;
-    // 自養 opencode 要求 typed 形狀 {prompt:{text}}（top-level {text} 會 400）。
-    await req("POST", `/api/session/${sessionId}/prompt`, { prompt: { text: prompt } });
+    // v2 只吃 top-level {text} shorthand（{prompt:{text}} 會 400；v1 反之）。
+    await req("POST", `/api/session/${sessionId}/prompt`, { text: prompt });
     const deadline = Date.now() + cfg.timeoutMs;
     while (Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 1000));

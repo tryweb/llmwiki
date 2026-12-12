@@ -11,7 +11,8 @@ services:
       PORT: "8081"
       KNOWLEDGE_ROOT: ${KNOWLEDGE_ROOT:-/knowledge}
       LLM_URL: http://llmwiki-llm:4095
-      OPENCODE_SERVER_PASSWORD: ${OPENCODE_SERVER_PASSWORD:-}
+      # 容器內仍叫 OPENCODE_SERVER_PASSWORD（opencode 認得）；值來自 .env 的 LLM_PASSWORD
+      OPENCODE_SERVER_PASSWORD: ${LLM_PASSWORD:-}
       ASK_AGENT: ${ASK_AGENT:-plan}
       ASK_MODEL: ${ASK_MODEL:-}
       ASK_TIMEOUT_MS: ${ASK_TIMEOUT_MS:-90000}
@@ -26,7 +27,8 @@ services:
       dockerfile: Dockerfile
     image: llmwiki-llm:local
     environment:
-      OPENCODE_SERVER_PASSWORD: ${OPENCODE_SERVER_PASSWORD:-}
+      # 同上：值來自 .env 的 LLM_PASSWORD，避免被 shell 同名變數覆蓋
+      OPENCODE_SERVER_PASSWORD: ${LLM_PASSWORD:-}
     env_file:
       - path: .env
         required: false

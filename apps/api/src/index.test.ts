@@ -97,8 +97,8 @@ describe("askAi (stubbed fetch)", () => {
     expect(r.sources).toEqual([{ path: "a.md", snippet: "s" }]);
     expect(calls[0]).toBe("POST http://x/api/session");
     expect(calls[calls.length - 1]).toBe("DELETE http://x/api/session/ses_1");
-    // typed 形狀 {prompt:{text}}（自養新版 opencode 要求）
-    expect(JSON.parse(promptBody)).toEqual({ prompt: expect.objectContaining({ text: expect.any(String) }) });
+    // v2 形狀 {text}（自養 llm 與 ai-dev 皆 v2.5.1）
+    expect(JSON.parse(promptBody)).toEqual({ text: expect.any(String) });
     // Authorization 應帶 Basic
     expect(calls.length).toBeGreaterThan(2);
   });
